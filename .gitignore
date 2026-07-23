@@ -1,0 +1,15 @@
+# Temp/debug screenshots
+screenshot_*.png
+travel_guide_screenshot.png
+travel_guide_v2.png
+travel_guide_v3.png
+
+# Temp dumps
+excel_dump.txt
+
+# Old intermediate map files
+map_A.html
+map_B.html
+map_routes.html
+map_variant_A.png
+map_variant_B.png

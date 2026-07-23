@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Корея 2026 — План поездки</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/panzoom@9.4.3/dist/panzoom.min.js"></script>
+<style>
+:root {
+  --blue: #1565C0; --orange: #E65100; --purple: #7B1FA2;
+  --green: #388E3C; --red: #C62828; --teal: #00838F; --gray: #757575;
+  --food: #F57C00; --bg: #f8f9fa;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body { font-family:'Segoe UI',system-ui,-apple-system,sans-serif; background:var(--bg); color:#222; }
+
+/* HERO */
+.hero {
+  background: linear-gradient(135deg, #1a237e 0%, #0d47a1 50%, #01579b 100%);
+  color:#fff; padding:48px 32px 36px; text-align:center;
+}
+.hero h1 { font-size:2.4em; font-weight:800; margin-bottom:8px; letter-spacing:-1px; }
+.hero .sub { font-size:1.1em; opacity:0.85; margin-bottom:20px; }
+.hero-stats { display:flex; justify-content:center; gap:32px; flex-wrap:wrap; }
+.hero-stat { text-align:center; }
+.hero-stat .num { font-size:1.8em; font-weight:800; }
+.hero-stat .lbl { font-size:0.8em; opacity:0.7; text-transform:uppercase; letter-spacing:1px; }
+
+/* TABS */
+.tabs { display:flex; justify-content:center; gap:0; margin:24px auto 0; max-width:500px; }
+.tab {
+  flex:1; padding:14px 24px; font-size:1em; font-weight:700; cursor:pointer;
+  border:2px solid #ddd; background:#fff; transition:all 0.2s;
+}
+.tab:first-child { border-radius:12px 0 0 12px; }
+.tab:last-child { border-radius:0 12px 12px 0; }
+.tab.active-a { background:var(--blue); color:#fff; border-color:var(--blue); }
+.tab.active-b { background:var(--orange); color:#fff; border-color:var(--orange); }
+
+/* CONTENT */
+.content { max-width:1200px; margin:0 auto; padding:24px 16px; }
+.variant { display:none; }
+.variant.active { display:block; }
+
+/* MAPS SECTION */
+.maps-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:24px; }
+@media(max-width:800px){ .maps-row{grid-template-columns:1fr;} }
+.map-card { border-radius:16px; overflow:hidden; box-shadow:0 4px 20px rgba(0,0,0,0.1); }
+.map-card h3 {
+  padding:12px 16px; font-size:0.95em; font-weight:700; color:#fff;
+  display:flex; align-items:center; gap:8px;
+}
+.map-card .map-container { height:380px; }
+.seoul-header { background:linear-gradient(90deg,#1565C0,#1976D2); }
+.jeju-header { background:linear-gradient(90deg,#00695C,#00897B); }
+.busan-header { background:linear-gradient(90deg,#E65100,#F57C00); }
+
+/* DAY CARDS */
+.days-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:16px; }
+.day-card {
+  background:#fff; border-radius:16px; padding:20px; cursor:pointer;
+  box-shadow:0 2px 12px rgba(0,0,0,0.06); border:2px solid transparent;
+  transition:all 0.25s;
+}
+.day-card:hover { transform:translateY(-3px); box-shadow:0 8px 24px rgba(0,0,0,0.12); }
+.day-card.selected { border-color:var(--blue); }
+.variant-b .day-card.selected { border-color:var(--orange); }
+.day-card .day-head {
+  display:flex; align-items:center; gap:10px; margin-bottom:12px;
+}
+.day-badge {
+  width:36px; height:36px; border-radius:10px; display:flex; align-items:center;
+  justify-content:center; font-weight:800; font-size:0.85em; color:#fff;
+}
+.day-card .day-title { font-weight:700; font-size:1em; }
+.day-card .day-date { font-size:0.8em; color:#888; }
+.point-item {
+  display:flex; align-items:flex-start; gap:10px; padding:8px 0;
+  border-top:1px solid #f0f0f0;
+}
+.point-item:first-of-type { border-top:none; }
+.point-dot {
+  width:22px; height:22px; border-radius:50%; flex-shrink:0; margin-top:2px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:0.65em; font-weight:700; color:#fff;
+}
+.point-info { flex:1; }
+.point-name { font-weight:600; font-size:0.9em; }
+.point-desc { font-size:0.8em; color:#666; margin-top:2px; line-height:1.4; }
+.point-meta { font-size:0.75em; color:#999; margin-top:3px; display:flex; gap:12px; }
+.point-emoji { font-size:1.1em; }
+
+/* LEGEND */
+.legend-bar {
+  display:flex; flex-wrap:wrap; gap:12px; justify-content:center;
+  padding:16px; margin-bottom:20px; background:#fff; border-radius:12px;
+  box-shadow:0 2px 8px rgba(0,0,0,0.05);
+}
+.legend-item { display:flex; align-items:center; gap:5px; font-size:0.8em; color:#555; }
+.legend-dot { width:10px; height:10px; border-radius:50%; }
+
+/* ILLUSTRATED MAP */
+.illust-section { margin-bottom:28px; }
+.illust-title {
+  font-size:1.3em; font-weight:800; color:#1a237e; margin-bottom:4px;
+  display:flex; align-items:center; gap:10px;
+}
+.illust-sub { font-size:0.85em; color:#666; margin-bottom:16px; }
+.illust-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+@media(max-width:800px){ .illust-row{grid-template-columns:1fr;} }
+.illust-card {
+  border-radius:20px; overflow:hidden; position:relative;
+  box-shadow:0 6px 30px rgba(0,0,0,0.12);
+  max-height:440px; cursor:grab;
+}
+.illust-card:active { cursor:grabbing; }
+.illust-inner {
+  position:relative; width:100%;
+  transform-origin:0 0;
+}
+.illust-inner img { width:100%; height:auto; display:block; pointer-events:none; }
+.illust-card .zoom-hint {
+  position:absolute; bottom:10px; right:10px; background:rgba(0,0,0,0.6);
+  color:#fff; font-size:0.7em; padding:4px 10px; border-radius:12px;
+  pointer-events:none; z-index:20; transition:opacity 0.5s;
+}
+.illust-card.was-zoomed .zoom-hint { opacity:0; }
+.illust-card .zoom-controls {
+  position:absolute; top:10px; right:10px; z-index:20;
+  display:flex; flex-direction:column; gap:4px;
+}
+.illust-card .zoom-controls button {
+  width:30px; height:30px; border-radius:8px; border:none;
+  background:rgba(255,255,255,0.9); font-size:1.1em; font-weight:700;
+  cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,0.2);
+  display:flex; align-items:center; justify-content:center;
+}
+.illust-card .zoom-controls button:hover { background:#fff; }
+.illust-card .card-label {
+  position:absolute; top:12px; left:12px; padding:5px 14px;
+  border-radius:20px; font-size:0.8em; font-weight:800; color:#fff;
+  backdrop-filter:blur(4px); box-shadow:0 2px 8px rgba(0,0,0,0.2); z-index:20;
+}
+.illust-marker {
+  position:absolute; transform:translate(-50%,-50%);
+  display:flex; flex-direction:column; align-items:center;
+  cursor:pointer; transition:transform 0.2s; z-index:5;
+}
+.illust-marker:hover { z-index:10; }
+.illust-marker:hover .m-icon { box-shadow:0 0 0 3px rgba(255,255,255,0.8), 0 2px 10px rgba(0,0,0,0.3); }
+.illust-marker .m-icon {
+  width:36px; height:36px; border-radius:50%; display:flex;
+  align-items:center; justify-content:center; font-size:1.1em;
+  border:2.5px solid #fff; box-shadow:0 2px 10px rgba(0,0,0,0.3);
+}
+.illust-marker .m-label {
+  font-size:0.6em; font-weight:700; color:#fff; background:rgba(0,0,0,0.7);
+  padding:2px 7px; border-radius:8px; margin-top:3px; white-space:nowrap;
+  opacity:0; transition:opacity 0.2s; pointer-events:none;
+}
+.illust-marker:hover .m-label { opacity:1; }
+.illust-marker.active .m-icon { box-shadow:0 0 0 4px rgba(255,215,0,0.7), 0 2px 10px rgba(0,0,0,0.3); animation:pulse 1.2s ease infinite; }
+.illust-marker.active { z-index:10; }
+.illust-marker.dimmed { opacity:0.2; pointer-events:none; transition:opacity 0.3s; }
+.illust-route polyline.dimmed { opacity:0.1 !important; }
+.illust-route polyline { transition:opacity 0.3s; }
+.illust-marker .m-day {
+  position:absolute; top:-6px; right:-6px; width:17px; height:17px;
+  border-radius:50%; background:#333; color:#fff; font-size:0.5em;
+  font-weight:800; display:flex; align-items:center; justify-content:center;
+  border:1.5px solid #fff; z-index:2;
+}
+.illust-route {
+  position:absolute; top:0; left:0; width:100%; height:100%;
+  pointer-events:none; z-index:3;
+}
+.illust-route polyline {
+  fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;
+  stroke-dasharray:4,3; animation:dashMove 1.5s linear infinite;
+}
+@keyframes dashMove { to { stroke-dashoffset:-7; } }
+.illust-route .route-arrow {
+  fill:none; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round;
+  stroke-dasharray:none; animation:none;
+}
+/* Direction + timing labels */
+.illust-timing {
+  position:absolute; font-size:0.55em; font-weight:700; color:#333;
+  background:rgba(255,255,255,0.9); padding:1px 5px; border-radius:6px;
+  border:1px solid #ddd; white-space:nowrap; z-index:4; pointer-events:none;
+}
+/* Animations */
+@keyframes fadeUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+@keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.15)} }
+.reveal { opacity:0; transform:translateY(20px); transition:all 0.6s ease; }
+.reveal.visible { opacity:1; transform:translateY(0); }
+.day-card { animation:fadeUp 0.5s ease both; }
+.day-card:nth-child(2) { animation-delay:0.1s; }
+.day-card:nth-child(3) { animation-delay:0.2s; }
+.day-card:nth-child(4) { animation-delay:0.3s; }
+.day-card.highlight { border-color:#FFD700; box-shadow:0 0 20px rgba(255,215,0,0.3); }
+
+/* FOOTER */
+.footer {
+  text-align:center; padding:24px; color:#999; font-size:0.85em;
+  border-top:1px solid #eee; margin-top:32px;
+}
+.footer .budget { font-size:1.3em; font-weight:800; color:#2E7D32; margin-bottom:4px; }
+
+/* Marker */
+.custom-marker {
+  display:flex; align-items:center; justify-content:center;
+  width:28px; height:28px; border-radius:50%;
+  font-size:11px; font-weight:700; color:#fff;
+  border:3px solid #fff; box-shadow:0 2px 8px rgba(0,0,0,0.3);
+  transition:opacity 0.3s, transform 0.3s;
+}
+.custom-marker.dimmed { opacity:0.2; transform:scale(0.7); }
+.custom-marker.multi { width:34px; height:34px; font-size:9px; border-radius:12px; }
+.leaflet-popup-content-wrapper { border-radius:12px; }
+.leaflet-popup-content { font-size:13px; line-height:1.5; }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <h1>🇰🇷 Южная Корея 2026</h1>
+  <div class="sub">Сеул · Чеджу · Пусан — 11 дней приключений для двоих</div>
+  <div class="hero-stats">
+    <div class="hero-stat"><div class="num">11</div><div class="lbl">дней</div></div>
+    <div class="hero-stat"><div class="num">14–24</div><div class="lbl">сентября</div></div>
+    <div class="hero-stat"><div class="num">2</div><div class="lbl">человека</div></div>
+    <div class="hero-stat"><div class="num">~233K ₽</div><div class="lbl">бюджет</div></div>
+    <div class="hero-stat"><div class="num">25+</div><div class="lbl">локации</div></div>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active-a" id="tabA" onclick="switchVariant('a')">🏝️ Вариант A: Сеул + Чеджу</div>
+  <div class="tab" id="tabB" onclick="switchVariant('b')">🌊 Вариант B: Сеул + Пусан</div>
+</div>
+
+<div class="content">
+  <!-- LEGEND -->
+  <div class="legend-bar">
+    <div class="legend-item"><div class="legend-dot" style="background:var(--purple)"></div>Культура</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div>Природа</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--food)"></div>Еда</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div>К-драма</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div>Шоппинг</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--teal)"></div>Опыт</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--gray)"></div>Транзит</div>
+  </div>
+
+  <!-- ===== VARIANT A ===== -->
+  <div class="variant active" id="variantA">
+    <!-- ILLUSTRATED MAPS -->
+    <div class="illust-section">
+      <div class="illust-title">🎨 Иллюстрированная карта трипа</div>
+      <div class="illust-sub">Наведи на точку — увидишь название. Нажми на точку — перейдёшь к карточке дня. Клик по карте — зум. Сеул (5 дней) → ✈️ Чеджу (3 дня) → ✈️ домой</div>
+      <div class="illust-row">
+        <!-- SEOUL ILLUSTRATED -->
+        <div class="illust-card">
+          <div class="illust-inner">
+            <img src="img_seoul_map.png" alt="Сеул иллюстрация">
+            <svg class="illust-route" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <!-- Day 2: Airport → Hotel → Market -->
+              <polyline data-day="2" points="12,68 28,55 42,42 52,50" stroke="#757575" opacity="0.85" vector-effect="non-scaling-stroke"/>
+              <!-- Day 3: Gyeongbokgung → Bukchon → Insadong → Ikseon-dong -->
+              <polyline data-day="3" points="44,27 55,24 54,29 53,34" stroke="#7B1FA2" opacity="0.85" vector-effect="non-scaling-stroke"/>
+              <!-- Day 4: Drama → Seongsu → BBQ -->
+              <polyline data-day="4" points="55,14 63,38 70,46" stroke="#388E3C" opacity="0.85" vector-effect="non-scaling-stroke"/>
+              <!-- Day 5: Changdeokgung → Gwangjang → Namsan → HBC -->
+              <polyline data-day="5" points="50,32 44,38 46,48 46,56 44,62" stroke="#1565C0" opacity="0.85" vector-effect="non-scaling-stroke"/>
+              <!-- Day 6: Hongdae → Myeongdong → Street food → Nanta → COEX -->
+              <polyline data-day="6" points="28,38 42,44 46,46 54,50 66,62" stroke="#C62828" opacity="0.85" vector-effect="non-scaling-stroke"/>
+              <!-- Day 7: Spa → Gimpo -->
+              <polyline data-day="7" points="38,52 15,60" stroke="#00838F" opacity="0.85" vector-effect="non-scaling-stroke"/>
+              <!-- Arrows -->
+              <polyline class="route-arrow" data-day="2" points="50,49 52,50 50,51" stroke="#757575" vector-effect="non-scaling-stroke"/>
+              <polyline class="route-arrow" data-day="3" points="54,33 53,34 54,35" stroke="#7B1FA2" vector-effect="non-scaling-stroke"/>
+              <polyline class="route-arrow" data-day="4" points="69,44 70,46 71,44" stroke="#388E3C" vector-effect="non-scaling-stroke"/>
+              <polyline class="route-arrow" data-day="5" points="45,54 46,56 47,54" stroke="#1565C0" vector-effect="non-scaling-stroke"/>
+              <polyline class="route-arrow" data-day="6" points="64,61 66,62 64,63" stroke="#C62828" vector-effect="non-scaling-stroke"/>
+              <polyline class="route-arrow" data-day="7" points="17,59 15,60 17,61" stroke="#00838F" vector-effect="non-scaling-stroke"/>
+            </svg>
+            <div class="illust-marker" data-day="2" style="left:12%;top:68%"><div class="m-icon" style="background:#757575">✈️</div><div class="m-day">2</div><div class="m-label">Incheon (прилёт)</div></div>
+            <div class="illust-timing" style="left:24%;top:58%">→ 43 мин AREX</div>
+            <div class="illust-marker" data-day="2" style="left:42%;top:42%"><div class="m-icon" style="background:#757575">🏨</div><div class="m-day">2</div><div class="m-label">Отель Мёндон</div></div>
+            <div class="illust-marker" data-day="2" style="left:52%;top:50%"><div class="m-icon" style="background:#F57C00">🍢</div><div class="m-day">2</div><div class="m-label">Мёндон (ночной рынок)</div></div>
+            <div class="illust-marker" data-day="3" style="left:44%;top:27%"><div class="m-icon" style="background:#7B1FA2">🏯</div><div class="m-day">3</div><div class="m-label">Кёнбоккун (ханбок)</div></div>
+            <div class="illust-marker" data-day="3" style="left:55%;top:24%"><div class="m-icon" style="background:#7B1FA2">🏘️</div><div class="m-day">3</div><div class="m-label">Bukchon Village</div></div>
+            <div class="illust-marker" data-day="3" style="left:54%;top:29%"><div class="m-icon" style="background:#F57C00">🍚</div><div class="m-day">3</div><div class="m-label">Инсадон (обед)</div></div>
+            <div class="illust-marker" data-day="3" style="left:53%;top:34%"><div class="m-icon" style="background:#F57C00">☕</div><div class="m-day">3</div><div class="m-label">Ikseon-dong (кафе)</div></div>
+            <div class="illust-timing" style="left:56%;top:20%">→ 10 мин пешком</div>
+            <div class="illust-marker" data-day="4" style="left:55%;top:14%"><div class="m-icon" style="background:#388E3C">🎬</div><div class="m-day">4</div><div class="m-label">Ssangmun-dong (дорама)</div></div>
+            <div class="illust-timing" style="left:60%;top:26%">↓ 25 мин метро</div>
+            <div class="illust-marker" data-day="4" style="left:63%;top:38%"><div class="m-icon" style="background:#388E3C">🎨</div><div class="m-day">4</div><div class="m-label">Seongsu-dong</div></div>
+            <div class="illust-marker" data-day="4" style="left:70%;top:46%"><div class="m-icon" style="background:#F57C00">🥩</div><div class="m-day">4</div><div class="m-label">Korean BBQ</div></div>
+            <div class="illust-marker" data-day="5" style="left:50%;top:32%"><div class="m-icon" style="background:#7B1FA2">🌳</div><div class="m-day">5</div><div class="m-label">Чхандоккун + Сад</div></div>
+            <div class="illust-marker" data-day="5" style="left:44%;top:38%"><div class="m-icon" style="background:#F57C00">🍜</div><div class="m-day">5</div><div class="m-label">Рынок Кванджан</div></div>
+            <div class="illust-timing" style="left:40%;top:46%">↓ 15 мин</div>
+            <div class="illust-marker" data-day="5" style="left:46%;top:56%"><div class="m-icon" style="background:#1565C0">🗼</div><div class="m-day">5</div><div class="m-label">Namsan Tower (закат)</div></div>
+            <div class="illust-marker" data-day="5" style="left:44%;top:62%"><div class="m-icon" style="background:#F57C00">🍽️</div><div class="m-day">5</div><div class="m-label">HBC (ужин с видом)</div></div>
+            <div class="illust-marker" data-day="6" style="left:66%;top:62%"><div class="m-icon" style="background:#C62828">📚</div><div class="m-day">6</div><div class="m-label">COEX Library</div></div>
+            <div class="illust-marker" data-day="6" style="left:42%;top:44%"><div class="m-icon" style="background:#C62828">💄</div><div class="m-day">6</div><div class="m-label">Мёндон (косметика)</div></div>
+            <div class="illust-marker" data-day="6" style="left:46%;top:46%"><div class="m-icon" style="background:#F57C00">🍢</div><div class="m-day">6</div><div class="m-label">Мёндон (стрит-фуд)</div></div>
+            <div class="illust-marker" data-day="6" style="left:28%;top:38%"><div class="m-icon" style="background:#C62828">👗</div><div class="m-day">6</div><div class="m-label">Хондэ (мода)</div></div>
+            <div class="illust-marker" data-day="6" style="left:54%;top:50%"><div class="m-icon" style="background:#00838F">🎭</div><div class="m-day">6</div><div class="m-label">Nanta Show</div></div>
+            <div class="illust-timing" style="left:32%;top:44%">→ 20 мин метро</div>
+            <div class="illust-marker" data-day="7" style="left:38%;top:52%"><div class="m-icon" style="background:#00838F">♨️</div><div class="m-day">7</div><div class="m-label">Чимчильбан Spa</div></div>
+            <div class="illust-marker" data-day="7" style="left:15%;top:60%"><div class="m-icon" style="background:#757575">✈️</div><div class="m-day">7</div><div class="m-label">Gimpo → Jeju</div></div>
+          </div>
+          <div class="card-label" style="background:rgba(21,101,192,0.85)">📍 СЕУЛ · дни 2–7</div>
+          <div class="zoom-hint">🔍 Скролл для зума · тяни для перемещения</div>
+          <div class="zoom-controls"><button class="z-in">+</button><button class="z-out">−</button><button class="z-reset">↺</button></div>
+        </div>
+        <!-- JEJU ILLUSTRATED -->
+        <div class="illust-card">
+          <div class="illust-inner">
+            <img src="img_jeju_map.png" alt="Чеджу иллюстрация">
+            <svg class="illust-route" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <!-- Day 7: Airport → Hotel → Dinner -->
+              <polyline data-day="7" points="35,30 45,36 55,42" stroke="#757575" opacity="0.85" vector-effect="non-scaling-stroke"/>
+              <!-- Day 8: Seopjikoji → Seongsan → Woljeongri -->
+              <polyline data-day="8" points="68,45 72,35 60,28 50,22" stroke="#388E3C" opacity="0.85" vector-effect="non-scaling-stroke"/>
+              <!-- Day 9: Udo → Airport -->
+              <polyline data-day="9" points="82,38 65,45 45,55" stroke="#1565C0" opacity="0.85" vector-effect="non-scaling-stroke"/>
+              <!-- Arrows -->
+              <polyline class="route-arrow" data-day="7" points="53,41 55,42 53,43" stroke="#757575" vector-effect="non-scaling-stroke"/>
+              <polyline class="route-arrow" data-day="8" points="52,23 50,22 52,21" stroke="#388E3C" vector-effect="non-scaling-stroke"/>
+              <polyline class="route-arrow" data-day="9" points="47,54 45,55 47,56" stroke="#1565C0" vector-effect="non-scaling-stroke"/>
+            </svg>
+            <div class="illust-marker" data-day="7" style="left:35%;top:30%"><div class="m-icon" style="background:#757575">🛬</div><div class="m-day">7</div><div class="m-label">Чеджу (прилёт)</div></div>
+            <div class="illust-marker" data-day="7" style="left:45%;top:36%"><div class="m-icon" style="background:#757575">🏨</div><div class="m-day">7</div><div class="m-label">Отель Чеджу</div></div>
+            <div class="illust-marker" data-day="7" style="left:55%;top:42%"><div class="m-icon" style="background:#F57C00">🍽️</div><div class="m-day">7</div><div class="m-label">Набережная + ужин</div></div>
+            <div class="illust-timing" style="left:48%;top:36%">→ 1ч авто</div>
+            <div class="illust-marker" data-day="8" style="left:68%;top:45%"><div class="m-icon" style="background:#388E3C">🎬</div><div class="m-day">8</div><div class="m-label">Seopjikoji (Ва-банк)</div></div>
+            <div class="illust-timing" style="left:70%;top:39%">↑ 10 мин</div>
+            <div class="illust-marker" data-day="8" style="left:72%;top:35%"><div class="m-icon" style="background:#1565C0">🌋</div><div class="m-day">8</div><div class="m-label">Seongsan (UNESCO)</div></div>
+            <div class="illust-marker" data-day="8" style="left:50%;top:22%"><div class="m-icon" style="background:#1565C0">🏖️</div><div class="m-day">8</div><div class="m-label">Пляж Woljeongri</div></div>
+            <div class="illust-timing" style="left:60%;top:28%">← 20 мин</div>
+            <div class="illust-marker" data-day="9" style="left:82%;top:38%"><div class="m-icon" style="background:#1565C0">🚢</div><div class="m-day">9</div><div class="m-label">Остров Удо (автобус)</div></div>
+            <div class="illust-marker" data-day="9" style="left:45%;top:55%"><div class="m-icon" style="background:#757575">✈️</div><div class="m-day">9</div><div class="m-label">Jeju→Gimpo (вечер)</div></div>
+          </div>
+          <div class="card-label" style="background:rgba(0,105,92,0.85)">🏝️ ЧЕДЖУ · дни 7–9</div>
+          <div class="zoom-hint">🔍 Скролл для зума · тяни для перемещения</div>
+          <div class="zoom-controls"><button class="z-in">+</button><button class="z-out">−</button><button class="z-reset">↺</button></div>
+        </div>
+      </div>
+    </div>
+    <!-- REAL MAPS -->
+    <div class="maps-row">
+      <div class="map-card">
+        <h3 class="seoul-header">📍 Сеул — дни 2–7 (основная программа)</h3>
+        <div class="map-container" id="mapASeoul"></div>
+      </div>
+      <div class="map-card">
+        <h3 class="jeju-header">🏝️ Чеджу — дни 7–9 (остров)</h3>
+        <div class="map-container" id="mapAJeju"></div>
+      </div>
+    </div>
+    <div class="days-grid" id="daysA"></div>
+  </div>
+
+  <!-- ===== VARIANT B ===== -->
+  <div class="variant" id="variantB">
+    <!-- ILLUSTRATED MAPS -->
+    <div class="illust-section">
+      <div class="illust-title">🎨 Иллюстрированная карта трипа</div>
+      <div class="illust-sub">Наведи на точку — увидишь название. Нажми на точку — перейдёшь к карточке дня. Клик по карте — зум. Сеул (5 дней) → 🚄 Пусан (4 дня) → 🚄 домой</div>
+      <div class="illust-row">
+        <!-- SEOUL ILLUSTRATED -->
+        <div class="illust-card">
+          <div class="illust-inner">
+            <img src="img_seoul_map.png" alt="Сеул иллюстрация">
+            <svg class="illust-route" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <!-- Day 2: Airport → Hotel → Market -->
+              <polyline data-day="2" points="12,68 28,55 42,42 52,50" stroke="#757575" opacity="0.85" vector-effect="non-scaling-stroke"/>
+              <!-- Day 3: Gyeongbokgung → Bukchon → Insadong → Ikseon-dong -->
+              <polyline data-day="3" points="44,27 55,24 54,29 53,34" stroke="#7B1FA2" opacity="0.85" vector-effect="non-scaling-stroke"/>
+              <!-- Day 4: Drama → Seongsu → BBQ -->
+              <polyline data-day="4" points="55,14 63,38 70,46" stroke="#388E3C" opacity="0.85" vector-effect="non-scaling-stroke"/>
+              <!-- Day 5: Hongdae → Myeongdong → Nanta → COEX -->
+              <polyline data-day="5" points="28,38 42,44 54,50 66,62" stroke="#C62828" opacity="0.85" vector-effect="non-scaling-stroke"/>
+              <!-- Day 6: Changdeokgung → Gwangjang -->
+              <polyline data-day="6" points="50,32 44,38" stroke="#7B1FA2" opacity="0.85" vector-effect="non-scaling-stroke"/>
+              <!-- Arrows -->
+              <polyline class="route-arrow" data-day="2" points="50,49 52,50 50,51" stroke="#757575" vector-effect="non-scaling-stroke"/>
+              <polyline class="route-arrow" data-day="3" points="54,33 53,34 54,35" stroke="#7B1FA2" vector-effect="non-scaling-stroke"/>
+              <polyline class="route-arrow" data-day="4" points="69,44 70,46 71,44" stroke="#388E3C" vector-effect="non-scaling-stroke"/>
+              <polyline class="route-arrow" data-day="5" points="64,61 66,62 64,63" stroke="#C62828" vector-effect="non-scaling-stroke"/>
+              <polyline class="route-arrow" data-day="6" points="45,37 44,38 45,39" stroke="#7B1FA2" vector-effect="non-scaling-stroke"/>
+            </svg>
+            <div class="illust-marker" data-day="2" style="left:12%;top:68%"><div class="m-icon" style="background:#757575">✈️</div><div class="m-day">2</div><div class="m-label">Incheon (прилёт)</div></div>
+            <div class="illust-timing" style="left:24%;top:58%">→ 43 мин AREX</div>
+            <div class="illust-marker" data-day="2" style="left:42%;top:42%"><div class="m-icon" style="background:#757575">🏨</div><div class="m-day">2</div><div class="m-label">Отель Мёндон</div></div>
+            <div class="illust-marker" data-day="2" style="left:52%;top:50%"><div class="m-icon" style="background:#F57C00">🍢</div><div class="m-day">2</div><div class="m-label">Мёндон (ночной рынок)</div></div>
+            <div class="illust-marker" data-day="3" style="left:44%;top:27%"><div class="m-icon" style="background:#7B1FA2">🏯</div><div class="m-day">3</div><div class="m-label">Кёнбоккун (ханбок)</div></div>
+            <div class="illust-marker" data-day="3" style="left:55%;top:24%"><div class="m-icon" style="background:#7B1FA2">🏘️</div><div class="m-day">3</div><div class="m-label">Bukchon Village</div></div>
+            <div class="illust-marker" data-day="3" style="left:54%;top:29%"><div class="m-icon" style="background:#F57C00">🍚</div><div class="m-day">3</div><div class="m-label">Инсадон (обед)</div></div>
+            <div class="illust-marker" data-day="3" style="left:53%;top:34%"><div class="m-icon" style="background:#F57C00">☕</div><div class="m-day">3</div><div class="m-label">Ikseon-dong (кафе)</div></div>
+            <div class="illust-timing" style="left:56%;top:20%">→ 10 мин пешком</div>
+            <div class="illust-marker" data-day="4" style="left:55%;top:14%"><div class="m-icon" style="background:#388E3C">🎬</div><div class="m-day">4</div><div class="m-label">Ssangmun-dong (дорама)</div></div>
+            <div class="illust-timing" style="left:60%;top:26%">↓ 25 мин метро</div>
+            <div class="illust-marker" data-day="4" style="left:63%;top:38%"><div class="m-icon" style="background:#388E3C">🎨</div><div class="m-day">4</div><div class="m-label">Seongsu-dong</div></div>
+            <div class="illust-marker" data-day="4" style="left:70%;top:46%"><div class="m-icon" style="background:#F57C00">🥩</div><div class="m-day">4</div><div class="m-label">Korean BBQ</div></div>
+            <div class="illust-marker" data-day="5" style="left:66%;top:62%"><div class="m-icon" style="background:#C62828">📚</div><div class="m-day">5</div><div class="m-label">COEX Library</div></div>
+            <div class="illust-marker" data-day="5" style="left:42%;top:44%"><div class="m-icon" style="background:#C62828">💄</div><div class="m-day">5</div><div class="m-label">Мёндон (косметика)</div></div>
+            <div class="illust-marker" data-day="5" style="left:28%;top:38%"><div class="m-icon" style="background:#C62828">👗</div><div class="m-day">5</div><div class="m-label">Хондэ (мода)</div></div>
+            <div class="illust-marker" data-day="5" style="left:54%;top:50%"><div class="m-icon" style="background:#00838F">🎭</div><div class="m-day">5</div><div class="m-label">Nanta Show</div></div>
+            <div class="illust-timing" style="left:32%;top:44%">→ 20 мин метро</div>
+            <div class="illust-marker" data-day="6" style="left:50%;top:32%"><div class="m-icon" style="background:#7B1FA2">🌳</div><div class="m-day">6</div><div class="m-label">Чхандоккун + Сад</div></div>
+            <div class="illust-marker" data-day="6" style="left:44%;top:38%"><div class="m-icon" style="background:#F57C00">🍜</div><div class="m-day">6</div><div class="m-label">Рынок Кванджан</div></div>
+          </div>
+          <div class="card-label" style="background:rgba(21,101,192,0.85)">📍 СЕУЛ · дни 2–6</div>
+          <div class="zoom-hint">🔍 Скролл для зума · тяни для перемещения</div>
+          <div class="zoom-controls"><button class="z-in">+</button><button class="z-out">−</button><button class="z-reset">↺</button></div>
+        </div>
+        <!-- BUSAN ILLUSTRATED -->
+        <div class="illust-card">
+          <div class="illust-inner">
+            <img src="img_busan_map.png" alt="Пусан иллюстрация">
+            <svg class="illust-route" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <!-- Day 6: KTX → Gwangalli Beach -->
+              <polyline data-day="6" points="35,65 50,60 62,44 75,28" stroke="#1565C0" opacity="0.85" vector-effect="non-scaling-stroke"/>
+              <!-- Day 7: Haedong → Blueline → Houndae -->
+              <polyline data-day="7" points="75,28 65,50 55,55" stroke="#7B1FA2" opacity="0.85" vector-effect="non-scaling-stroke"/>
+              <!-- Day 8: Igidae → Oryukdo → Dongbaek -->
+              <polyline data-day="8" points="55,72 60,75 40,65" stroke="#388E3C" opacity="0.85" vector-effect="non-scaling-stroke"/>
+              <!-- Day 9: Songdo → Jagalchi → KTX -->
+              <polyline data-day="9" points="25,55 32,51 40,48 50,45" stroke="#F57C00" opacity="0.85" vector-effect="non-scaling-stroke"/>
+              <!-- Arrows -->
+              <polyline class="route-arrow" data-day="6" points="73,30 75,28 73,26" stroke="#1565C0" vector-effect="non-scaling-stroke"/>
+              <polyline class="route-arrow" data-day="7" points="57,53 55,55 57,57" stroke="#7B1FA2" vector-effect="non-scaling-stroke"/>
+              <polyline class="route-arrow" data-day="8" points="42,66 40,65 42,64" stroke="#388E3C" vector-effect="non-scaling-stroke"/>
+              <polyline class="route-arrow" data-day="9" points="48,46 50,45 48,44" stroke="#F57C00" vector-effect="non-scaling-stroke"/>
+            </svg>
+            <div class="illust-marker" data-day="6" style="left:35%;top:65%"><div class="m-icon" style="background:#E65100">🚄</div><div class="m-day">6</div><div class="m-label">KTX → Пусан</div></div>
+            <div class="illust-marker" data-day="6" style="left:50%;top:60%"><div class="m-icon" style="background:#1565C0">🌉</div><div class="m-day">6</div><div class="m-label">Пляж Кванали</div></div>
+            <div class="illust-timing" style="left:60%;top:44%">↑ 30 мин авто</div>
+            <div class="illust-marker" data-day="7" style="left:75%;top:28%"><div class="m-icon" style="background:#7B1FA2">⛩️</div><div class="m-day">7</div><div class="m-label">Храм Haedong</div></div>
+            <div class="illust-marker" data-day="7" style="left:65%;top:50%"><div class="m-icon" style="background:#1565C0">🚃</div><div class="m-day">7</div><div class="m-label">Blueline Park</div></div>
+            <div class="illust-marker" data-day="7" style="left:55%;top:55%"><div class="m-icon" style="background:#C62828">🛍️</div><div class="m-day">7</div><div class="m-label">Хундэ (шоппинг)</div></div>
+            <div class="illust-timing" style="left:64%;top:52%">↓ 40 мин</div>
+            <div class="illust-marker" data-day="8" style="left:55%;top:72%"><div class="m-icon" style="background:#1565C0">🥾</div><div class="m-day">8</div><div class="m-label">Igidae Walk (5км)</div></div>
+            <div class="illust-marker" data-day="8" style="left:60%;top:75%"><div class="m-icon" style="background:#1565C0">🌊</div><div class="m-day">8</div><div class="m-label">Oryukdo Skywalk</div></div>
+            <div class="illust-marker" data-day="8" style="left:40%;top:65%"><div class="m-icon" style="background:#1565C0">🌅</div><div class="m-day">8</div><div class="m-label">Dongbaek (закат)</div></div>
+            <div class="illust-timing" style="left:38%;top:62%">← 25 мин</div>
+            <div class="illust-marker" data-day="9" style="left:25%;top:55%"><div class="m-icon" style="background:#1565C0">🚡</div><div class="m-day">9</div><div class="m-label">Канатка Сонгдо</div></div>
+            <div class="illust-timing" style="left:30%;top:50%">→ 15 мин</div>
+            <div class="illust-marker" data-day="9" style="left:40%;top:48%"><div class="m-icon" style="background:#F57C00">🐟</div><div class="m-day">9</div><div class="m-label">Хве (Чагальчи)</div></div>
+            <div class="illust-marker" data-day="9" style="left:50%;top:45%"><div class="m-icon" style="background:#00838F">♨️</div><div class="m-day">9</div><div class="m-label">KTX→Сеул + чимчильбан</div></div>
+          </div>
+          <div class="card-label" style="background:rgba(230,81,0,0.85)">🌊 ПУСАН · дни 6–9</div>
+          <div class="zoom-hint">🔍 Скролл для зума · тяни для перемещения</div>
+          <div class="zoom-controls"><button class="z-in">+</button><button class="z-out">−</button><button class="z-reset">↺</button></div>
+        </div>
+      </div>
+    </div>
+    <!-- REAL MAPS -->
+    <div class="maps-row">
+      <div class="map-card">
+        <h3 class="seoul-header">📍 Сеул — дни 2–6 (основная программа)</h3>
+        <div class="map-container" id="mapBSeoul"></div>
+      </div>
+      <div class="map-card">
+        <h3 class="busan-header">🌊 Пусан — дни 6–9 (океан)</h3>
+        <div class="map-container" id="mapBBusan"></div>
+      </div>
+    </div>
+    <div class="days-grid" id="daysB"></div>
+  </div>
+
+  <div class="footer">
+    <div class="budget">Бюджет: ~233 000 ₽ (A) / ~241 000 ₽ (B) на двоих</div>
+    Запас до 300K: 59–67 тыс. ₽ · Вылет из Сеула: 23 сен (Hainan Airlines) · Все цены: Ctrip / Booking / Agoda
+  </div>
+</div>
+
+<script>
+const C = {transit:'#757575',culture:'#7B1FA2',food:'#F57C00',kdrama:'#388E3C',nature:'#1565C0',shop:'#C62828',experience:'#00838F'};
+const EMOJI = {transit:'✈️',culture:'🏯',food:'🍜',kdrama:'🎬',nature:'🌋',shop:'🛍️',experience:'♨️'};
+
+// === VARIANT A DATA ===
+const daysA = [
+  {day:2, date:'15 сен (вт)', title:'Прибытие в Сеул', color:'#757575', points:[
+    {n:1,lat:37.46,lon:126.44,name:'Incheon Airport',desc:'Прилёт, AREX Express → центр (43 мин)',time:'15:00–17:00',cat:'transit',cost:'1,400₽'},
+    {n:2,lat:37.5636,lon:126.983,name:'Отель Мёндон (заселение)',desc:'Заселение, отдых после перелёта. Отель в центре — всё пешком.',time:'17:30–19:00',cat:'transit',cost:'вкл.'},
+    {n:3,lat:37.5636,lon:126.983,name:'Мёндон (ночной рынок)',desc:'Ттокпокки, хотток, яичный хлеб — первая дегустация Кореи!',time:'19:30–21:00',cat:'food',cost:'1,200₽'},
+  ]},
+  {day:3, date:'16 сен (ср)', title:'Культура и история', color:'#7B1FA2', points:[
+    {n:4,lat:37.5796,lon:126.977,name:'Кёнбоккун (ханбок)',desc:'Аренда ханбока → бесплатный вход. Фото в костюмах у тронного зала.',time:'09:00–12:00',cat:'culture',cost:'2,100₽'},
+    {n:5,lat:37.582,lon:126.983,name:'Bukchon Hanok Village',desc:'900 традиционных домов, 600 лет истории. Фото-точки на Bukchon-ro 11-gil.',time:'12:00–13:30',cat:'culture',cost:'Бесплатно'},
+    {n:6,lat:37.574,lon:126.985,name:'Инсадон (обед)',desc:'Бибимбап, кимчи-ччиге. Чай в традиционной чайной. Улица ремёсел.',time:'13:30–14:30',cat:'food',cost:'2,000₽'},
+    {n:7,lat:37.5745,lon:126.987,name:'Ikseon-dong (кафе)',desc:'Ханок-кафе, фонарики, десерты в старинных домах. Магическая атмосфера.',time:'18:00–20:00',cat:'food',cost:'1,500₽'},
+  ]},
+  {day:4, date:'17 сен (чт)', title:'К-драма + Korean BBQ', color:'#388E3C', points:[
+    {n:8,lat:37.648,lon:127.035,name:'Ssangmun-dong',desc:'Локации "Игры в кальмара": CU Store, рынок Baekwoon, аллеи съёмок.',time:'09:00–11:00',cat:'kdrama',cost:'Бесплатно'},
+    {n:9,lat:37.5445,lon:127.056,name:'Seongsu-dong',desc:'Корейский "Бруклин": стрит-арт, поп-ап выставки, дизайнерские кафе.',time:'12:00–14:00',cat:'culture',cost:'2,000₽'},
+    {n:10,lat:37.5445,lon:127.060,name:'Korean BBQ 🥩',desc:'Самгёпсаль на гриле + соджу + панчхан. Главный гастро-опыт поездки!',time:'19:00–21:00',cat:'food',cost:'4,700₽'},
+  ]},
+  {day:5, date:'18 сен (пт)', title:'Природа + виды + рынок', color:'#1565C0', points:[
+    {n:11,lat:37.5794,lon:126.991,name:'Чхандоккун + Секретный Сад',desc:'UNESCO. 300-летние деревья, пруды. "Самое красивое место Сеула осенью".',time:'09:30–12:00',cat:'culture',cost:'1,200₽'},
+    {n:12,lat:37.570,lon:126.999,name:'Рынок Кванджан',desc:'Netflix "Street Food". Биндатток, майяк-кимбап. #1 food experience (Reddit).',time:'12:30–14:00',cat:'food',cost:'1,800₽'},
+    {n:13,lat:37.551,lon:126.988,name:'Namsan Tower (закат)',desc:'Панорама 360° на закате. Подъём пешком (бесплатно). Замки любви.',time:'17:00–20:00',cat:'nature',cost:'4,100₽'},
+    {n:14,lat:37.545,lon:126.985,name:'Haebangchon (HBC) — ужин',desc:'Спуск с Намсана через модный район. Ужин в кафе с панорамным видом на Сеул.',time:'20:00–21:30',cat:'food',cost:'3,000₽'},
+  ]},
+  {day:6, date:'19 сен (сб)', title:'Шоппинг + шоу', color:'#C62828', points:[
+    {n:15,lat:37.5126,lon:127.059,name:'COEX + Starfield Library',desc:'50,000 книг, 13м стеллажи. Самая фотогеничная библиотека мира.',time:'10:00–11:30',cat:'shop',cost:'Бесплатно'},
+    {n:16,lat:37.5636,lon:126.983,name:'Мёндон: косметика',desc:'Olive Young, Innisfree. Маски от 1,000₩. Tax Free. Скидки туристам.',time:'12:00–14:00',cat:'shop',cost:'6,000₽'},
+    {n:17,lat:37.5636,lon:126.984,name:'Мёндон: стрит-фуд (обед)',desc:'Ттокпокки, хотток, яичный хлеб, шашлычки, лобстер. 100+ палаток.',time:'14:00–14:40',cat:'food',cost:'1,200₽'},
+    {n:18,lat:37.556,lon:126.924,name:'Хондэ: мода + сувениры',desc:'Инди-бренды, винтаж, handmade. Уличные выступления музыкантов.',time:'16:00–19:00',cat:'shop',cost:'6,000₽'},
+    {n:19,lat:37.5636,lon:126.980,name:'Nanta Show 🎭',desc:'Кухонная перкуссия + юмор. "Лучшее шоу Азии" (TripAdvisor 4.5★).',time:'20:00–21:30',cat:'experience',cost:'4,100₽'},
+  ]},
+  {day:7, date:'20 сен (вс)', title:'Чимчильбан → перелёт на Чеджу', color:'#00838F', points:[
+    {n:20,lat:37.555,lon:126.971,name:'Чимчильбан Spa Land ♨️',desc:'13 саун, горячие источники. "Ничего подобного нет в мире" (Reddit).',time:'09:00–12:00',cat:'experience',cost:'2,400₽'},
+    {n:21,lat:37.558,lon:126.795,name:'Gimpo → Jeju (Jin Air)',desc:'Перелёт 1 час. Вид на океан из иллюминатора.',time:'14:00–15:00',cat:'transit',cost:'3,100₽'},
+    {n:22,lat:33.51,lon:126.52,name:'Отель Чеджу (заселение)',desc:'Заселение. Отдых после перелёта. Район набережной — всё рядом.',time:'16:00–18:00',cat:'transit',cost:'вкл.'},
+    {n:23,lat:33.50,lon:126.53,name:'Чеджу: набережная + ужин',desc:'Муреки (рапаны) — сезон в сентябре! Свежайшие морепродукты.',time:'19:00–21:00',cat:'food',cost:'3,000₽'},
+  ]},
+  {day:8, date:'21 сен (пн)', title:'Чеджу: восток острова', color:'#1565C0', points:[
+    {n:24,lat:33.428,lon:126.935,name:'Seopjikoji 🎬',desc:'Скалы, маяк, океан. Локация "Ва-банк". На закате — золото.',time:'09:00–11:00',cat:'kdrama',cost:'Бесплатно'},
+    {n:25,lat:33.459,lon:126.943,name:'Seongsan Ilchulbong (UNESCO)',desc:'Вулканический кратер. Подъём 30 мин. "Лучший вид на Чеджу" (Reddit).',time:'11:30–13:30',cat:'nature',cost:'700₽'},
+    {n:26,lat:33.555,lon:126.85,name:'Пляж Woljeongri',desc:'Белый песок, бирюзовая вода, кафе у воды. Instagram-пляж #1.',time:'15:00–16:30',cat:'nature',cost:'1,500₽'},
+  ]},
+  {day:9, date:'22 сен (вт)', title:'Остров Удо → возврат', color:'#1565C0', points:[
+    {n:27,lat:33.505,lon:126.95,name:'Остров Удо 🏝️',desc:'Кольцевой автобус (₩6,000, 23 ост.). Sanho Beach, рапаны хэнё, арахисовое мороженое.',time:'08:00–14:00',cat:'nature',cost:'2,750₽'},
+    {n:28,lat:33.50,lon:126.53,name:'Jeju → Gimpo (вечер)',desc:'Перелёт 1ч. Прощальный ужин в Сеуле. Ночь у аэропорта.',time:'17:00–21:00',cat:'transit',cost:'вкл.'},
+  ]},
+  {day:10, date:'23 сен (ср)', title:'Вылет домой ✈️', color:'#757575', points:[
+    {n:29,lat:37.46,lon:126.44,name:'Incheon → Москва',desc:'Hainan Airlines через Хайкоу. Прибытие ~20:00–22:00.',time:'08:00–22:00',cat:'transit',cost:'53,500₽'},
+  ]},
+];
+
+// === VARIANT B DATA ===
+const daysB = [
+  {day:2, date:'15 сен (вт)', title:'Прибытие в Сеул', color:'#757575', points:[
+    {n:1,lat:37.46,lon:126.44,name:'Incheon Airport',desc:'Прилёт, AREX Express → центр (43 мин)',time:'15:00–17:00',cat:'transit',cost:'1,400₽'},
+    {n:2,lat:37.5636,lon:126.983,name:'Отель Мёндон (заселение)',desc:'Заселение, отдых после перелёта. Отель в центре — всё пешком.',time:'17:30–19:00',cat:'transit',cost:'вкл.'},
+    {n:3,lat:37.5636,lon:126.983,name:'Мёндон (ночной рынок)',desc:'Ттокпокки, хотток, яичный хлеб — первая дегустация Кореи!',time:'19:30–21:00',cat:'food',cost:'1,200₽'},
+  ]},
+  {day:3, date:'16 сен (ср)', title:'Культура и история', color:'#7B1FA2', points:[
+    {n:4,lat:37.5796,lon:126.977,name:'Кёнбоккун (ханбок)',desc:'Аренда ханбока → бесплатный вход. Фото в костюмах.',time:'09:00–12:00',cat:'culture',cost:'2,100₽'},
+    {n:5,lat:37.582,lon:126.983,name:'Bukchon Hanok Village',desc:'900 домов, 600 лет истории. Только будний до 17:00!',time:'12:00–13:30',cat:'culture',cost:'Бесплатно'},
+    {n:6,lat:37.574,lon:126.985,name:'Инсадон (обед)',desc:'Бибимбап, кимчи-ччиге. Чай в традиционной чайной.',time:'13:30–14:30',cat:'food',cost:'2,000₽'},
+    {n:7,lat:37.5745,lon:126.987,name:'Ikseon-dong (кафе)',desc:'Ханок-кафе, фонарики. Магическая атмосфера вечера.',time:'18:00–20:00',cat:'food',cost:'1,500₽'},
+  ]},
+  {day:4, date:'17 сен (чт)', title:'К-драма + Korean BBQ', color:'#388E3C', points:[
+    {n:8,lat:37.648,lon:127.035,name:'Ssangmun-dong',desc:'Локации "Игры в кальмара": CU Store, рынок, аллеи.',time:'09:00–11:00',cat:'kdrama',cost:'Бесплатно'},
+    {n:9,lat:37.5445,lon:127.056,name:'Seongsu-dong',desc:'Стрит-арт, поп-апы, дизайнерские кафе.',time:'12:00–14:00',cat:'culture',cost:'2,000₽'},
+    {n:10,lat:37.5445,lon:127.060,name:'Korean BBQ 🥩',desc:'Самгёпсаль + соджу. Главный гастро-опыт!',time:'19:00–21:00',cat:'food',cost:'4,700₽'},
+  ]},
+  {day:5, date:'18 сен (пт)', title:'Шоппинг + шоу', color:'#C62828', points:[
+    {n:11,lat:37.5126,lon:127.059,name:'COEX + Starfield Library',desc:'50,000 книг. Самая фотогеничная библиотека мира.',time:'10:00–11:30',cat:'shop',cost:'Бесплатно'},
+    {n:12,lat:37.5636,lon:126.983,name:'Мёндон: косметика',desc:'Olive Young, Innisfree. Tax Free. Скидки туристам.',time:'12:00–14:00',cat:'shop',cost:'6,000₽'},
+    {n:13,lat:37.556,lon:126.924,name:'Хондэ: мода',desc:'Инди-бренды, винтаж, handmade. Уличная музыка.',time:'16:00–19:00',cat:'shop',cost:'6,000₽'},
+    {n:14,lat:37.5636,lon:126.980,name:'Nanta Show 🎭',desc:'Кухонная перкуссия. "Лучшее шоу Азии" (4.5★).',time:'20:00–21:30',cat:'experience',cost:'4,100₽'},
+  ]},
+  {day:6, date:'19 сен (сб)', title:'Дворец + рынок → KTX в Пусан', color:'#E65100', points:[
+    {n:15,lat:37.5794,lon:126.991,name:'Чхандоккун + Сад',desc:'UNESCO. 300-летние деревья. "Лучшее место осенью".',time:'09:00–11:30',cat:'culture',cost:'1,200₽'},
+    {n:16,lat:37.570,lon:126.999,name:'Рынок Кванджан',desc:'Netflix "Street Food". Биндатток, куксу.',time:'12:00–13:30',cat:'food',cost:'1,800₽'},
+    {n:17,lat:35.18,lon:129.08,name:'KTX → Пусан 🚄',desc:'Скоростной поезд 300 км/ч, 2.5 часа. Опыт!',time:'14:00–16:30',cat:'transit',cost:'14,200₽ RT'},
+    {n:18,lat:35.146,lon:129.13,name:'Пляж Кванали (вечер)',desc:'Мост Gwangan с подсветкой. Кафе у океана.',time:'19:00–21:00',cat:'nature',cost:'2,000₽'},
+  ]},
+  {day:7, date:'20 сен (вс)', title:'Пусан: храмы + океан', color:'#1565C0', points:[
+    {n:19,lat:35.254,lon:129.223,name:'Храм Haedong Yonggungsa ⛩️',desc:'Единственный храм Кореи НА СКАЛЕ у океана. 108 ступеней.',time:'09:00–11:00',cat:'culture',cost:'Бесплатно'},
+    {n:20,lat:35.18,lon:129.16,name:'Blueline Park (Сончжон)',desc:'Beach train или пешком 4км по берегу. Скалы, туннели.',time:'12:00–14:00',cat:'nature',cost:'1,000₽'},
+    {n:21,lat:35.16,lon:129.16,name:'Хундэ: шоппинг + обед',desc:'Корейская мода, сувениры, уличная еда у океана.',time:'15:00–18:00',cat:'shop',cost:'4,000₽'},
+  ]},
+  {day:8, date:'21 сен (пн)', title:'Пусан: трекинг Igidae', color:'#1565C0', points:[
+    {n:22,lat:35.105,lon:129.13,name:'Igidae Coastal Walk 🥾',desc:'5 км по скалам у океана. "THE reason to visit Busan" (Reddit).',time:'09:00–13:00',cat:'nature',cost:'Бесплатно'},
+    {n:23,lat:35.105,lon:129.12,name:'Oryukdo Skywalk',desc:'Стеклянный пол над обрывом 35м. Адреналин + фото.',time:'13:30–14:00',cat:'nature',cost:'Бесплатно'},
+    {n:24,lat:35.15,lon:129.14,name:'Dongbaek Island (закат)',desc:'Эко-парк, лес, панорама на весь Пусан. Закат.',time:'16:00–18:00',cat:'nature',cost:'Бесплатно'},
+  ]},
+  {day:9, date:'22 сен (вт)', title:'Канатка → KTX → Сеул', color:'#E65100', points:[
+    {n:25,lat:35.077,lon:129.02,name:'Канатка Сонгдо 🚡',desc:'1.6 км над водой. "Лучший вид на Пусан" (4.5★).',time:'09:00–10:30',cat:'nature',cost:'2,000₽'},
+    {n:26,lat:35.097,lon:129.030,name:'Хве (рынок Чагальчи) 🐟',desc:'Корейская сырая рыба. Пусан = столица хве.',time:'12:00–13:00',cat:'food',cost:'3,000₽'},
+    {n:27,lat:37.555,lon:126.971,name:'KTX → Сеул + чимчильбан ♨️',desc:'Поезд 2.5ч. Вечер: Spa Land (13 саун). Релакс.',time:'15:00–21:00',cat:'experience',cost:'16,600₽'},
+  ]},
+  {day:10, date:'23 сен (ср)', title:'Вылет домой ✈️', color:'#757575', points:[
+    {n:28,lat:37.46,lon:126.44,name:'Incheon → Москва',desc:'Hainan Airlines. Прибытие ~20:00–22:00.',time:'08:00–22:00',cat:'transit',cost:'53,500₽'},
+  ]},
+];
+
+// === RENDER FUNCTIONS ===
+function makeMarker(p) {
+  return L.divIcon({
+    html:`<div class="custom-marker" style="background:${C[p.cat]}">${p.n}</div>`,
+    className:'', iconSize:[28,28], iconAnchor:[14,14]
+  });
+}
+
+function renderDays(containerId, days, maps, variantId) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = '';
+  days.forEach((d,di) => {
+    const card = document.createElement('div');
+    card.className = 'day-card reveal';
+    card.dataset.day = d.day;
+    card.onclick = () => focusDay(d, di, maps, containerId, variantId);
+    let pts = d.points.map(p => `
+      <div class="point-item">
+        <div class="point-dot" style="background:${C[p.cat]}">${p.n}</div>
+        <div class="point-info">
+          <div class="point-name">${EMOJI[p.cat]} ${p.name}</div>
+          <div class="point-desc">${p.desc}</div>
+          <div class="point-meta"><span>🕐 ${p.time}</span><span>💰 ${p.cost}</span></div>
+        </div>
+      </div>`).join('');
+    card.innerHTML = `
+      <div class="day-head">
+        <div class="day-badge" style="background:${d.color}">${d.day}</div>
+        <div><div class="day-title">${d.title}</div><div class="day-date">${d.date}</div></div>
+      </div>${pts}`;
+    el.appendChild(card);
+  });
+}
+
+function focusDay(d, di, maps, containerId, variantId) {
+  // Highlight card
+  document.querySelectorAll(`#${containerId} .day-card`).forEach((c,i) => {
+    c.classList.toggle('selected', i===di);
+    c.classList.remove('highlight');
+  });
+  // Scroll page to illustrated maps section
+  const illustSection = document.querySelector(`#${variantId} .illust-section`);
+  if (illustSection) illustSection.scrollIntoView({behavior:'smooth', block:'start'});
+  // Fly maps to points — use fitBounds with pixel padding for correct container fit
+  const pts = d.points;
+  const seoulPts = pts.filter(p => p.lat > 36);
+  const southPts = pts.filter(p => p.lat <= 36);
+  if (seoulPts.length && maps.seoul) {
+    try {
+      const bounds = L.latLngBounds(seoulPts.map(p=>[p.lat,p.lon]));
+      maps.seoul.flyToBounds(bounds, {padding:[50,50], duration:0.8, maxZoom:15});
+    } catch(e) {}
+  }
+  if (southPts.length && maps.south) {
+    try {
+      const bounds = L.latLngBounds(southPts.map(p=>[p.lat,p.lon]));
+      maps.south.flyToBounds(bounds, {padding:[50,50], duration:0.8, maxZoom:14});
+    } catch(e) {}
+  }
+  // Dim non-selected markers on real maps
+  dimRealMapMarkers(maps, d.day);
+  // Highlight corresponding illustrated markers
+  highlightIllustMarkers(variantId, d.day);
+}
+
+// === DIM NON-SELECTED MARKERS ON REAL MAPS ===
+const mapMarkerRegistry = []; // {marker, day, el}
+
+function dimRealMapMarkers(maps, activeDay) {
+  // Group registry by marker to handle multi-day markers correctly
+  const markerDays = new Map();
+  mapMarkerRegistry.forEach(entry => {
+    if (!markerDays.has(entry.marker)) markerDays.set(entry.marker, []);
+    markerDays.get(entry.marker).push(entry.day);
+  });
+  markerDays.forEach((days, marker) => {
+    const el = marker.getElement();
+    if (!el) return;
+    const dot = el.querySelector('.custom-marker');
+    if (!dot) return;
+    if (days.includes(activeDay)) {
+      dot.classList.remove('dimmed');
+    } else {
+      dot.classList.add('dimmed');
+    }
+  });
+}
+
+// === BIDIRECTIONAL LINKING: illustrated markers ↔ day cards ===
+const panzoomRegistry = new Map(); // card element → panzoom instance
+
+function highlightIllustMarkers(variantId, day) {
+  const section = document.getElementById(variantId);
+  section.querySelectorAll('.illust-marker').forEach(m => {
+    const isActive = m.dataset.day == day;
+    m.classList.toggle('active', isActive);
+    m.classList.toggle('dimmed', !isActive);
+  });
+  // Dim non-selected route lines
+  section.querySelectorAll('.illust-route polyline[data-day]').forEach(p => {
+    p.classList.toggle('dimmed', p.dataset.day != day);
+  });
+  // Auto-zoom illustrated cards to show active markers
+  section.querySelectorAll('.illust-card').forEach(card => {
+    const instance = panzoomRegistry.get(card);
+    if (!instance) return;
+    const inner = card.querySelector('.illust-inner');
+    const activeMarkers = inner.querySelectorAll('.illust-marker.active');
+    if (activeMarkers.length === 0) return;
+    // Calculate centroid and span of active markers in % coords
+    let sumX = 0, sumY = 0, minX = 100, maxX = 0, minY = 100, maxY = 0;
+    activeMarkers.forEach(m => {
+      const x = parseFloat(m.style.left);
+      const y = parseFloat(m.style.top);
+      sumX += x; sumY += y;
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+    });
+    const cx = sumX / activeMarkers.length;
+    const cy = sumY / activeMarkers.length;
+    const span = Math.max(maxX - minX, maxY - minY);
+    // Determine zoom: tight cluster → 2.2x, spread → 1.4x
+    const targetZoom = span < 10 ? 2.2 : span < 25 ? 1.8 : 1.4;
+    // Calculate marker center in element pixel space
+    const innerW = inner.offsetWidth;
+    const innerH = inner.offsetHeight;
+    const cxPx = (cx / 100) * innerW;
+    const cyPx = (cy / 100) * innerH;
+    // Viewport dimensions
+    const vw = card.clientWidth;
+    const vh = card.clientHeight;
+    // Set zoom level, then translate to center markers in viewport
+    instance.zoomAbs(0, 0, targetZoom);
+    const tx = vw / 2 - cxPx * targetZoom;
+    const ty = vh / 2 - cyPx * targetZoom;
+    instance.moveTo(tx, ty);
+    card.classList.add('was-zoomed');
+    // Update aggressive counter-scaling (markers shrink when zoomed)
+    const allMarkers = inner.querySelectorAll('.illust-marker');
+    const timings = inner.querySelectorAll('.illust-timing');
+    const factor = 1 / Math.pow(targetZoom, 1.3);
+    allMarkers.forEach(m => { m.style.transform = `translate(-50%,-50%) scale(${factor})`; });
+    timings.forEach(t2 => { t2.style.transform = `scale(${factor})`; });
+  });
+}
+
+function setupIllustLinking(variantId, containerId, days, maps) {
+  const section = document.getElementById(variantId);
+  section.querySelectorAll('.illust-marker').forEach(marker => {
+    marker.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const day = parseInt(marker.dataset.day);
+      const di = days.findIndex(d => d.day === day);
+      if (di >= 0) {
+        focusDay(days[di], di, maps, containerId, variantId);
+        // Scroll to day card
+        const cards = document.querySelectorAll(`#${containerId} .day-card`);
+        if (cards[di]) cards[di].scrollIntoView({behavior:'smooth', block:'center'});
+      }
+    });
+  });
+}
+
+// === ZOOM (panzoom.js) for illustrated cards ===
+function setupZoom() {
+  document.querySelectorAll('.illust-card').forEach(card => {
+    const inner = card.querySelector('.illust-inner');
+    if (!inner) return;
+    const markers = inner.querySelectorAll('.illust-marker');
+    const timings = inner.querySelectorAll('.illust-timing');
+    const instance = panzoom(inner, {
+      minZoom: 1, maxZoom: 5,
+      smoothScroll: true,
+      zoomDoubleClickSpeed: 1,
+      beforeWheel: () => false // allow wheel zoom
+    });
+    panzoomRegistry.set(card, instance);
+    // Aggressive counter-scale: markers shrink when zooming in (1/zoom^1.3)
+    function updateMarkerScale() {
+      const t = instance.getTransform();
+      const factor = 1 / Math.pow(t.scale, 1.3);
+      markers.forEach(m => { m.style.transform = `translate(-50%,-50%) scale(${factor})`; });
+      timings.forEach(t2 => { t2.style.transform = `scale(${factor})`; });
+    }
+    instance.on('zoom', () => { card.classList.add('was-zoomed'); updateMarkerScale(); });
+    // Zoom controls
+    const zIn = card.querySelector('.z-in');
+    const zOut = card.querySelector('.z-out');
+    const zReset = card.querySelector('.z-reset');
+    if (zIn) zIn.addEventListener('click', (e) => { e.stopPropagation(); instance.smoothZoom(0, 0, 1.4); });
+    if (zOut) zOut.addEventListener('click', (e) => { e.stopPropagation(); instance.smoothZoom(0, 0, 0.7); });
+    if (zReset) zReset.addEventListener('click', (e) => {
+      e.stopPropagation();
+      instance.moveTo(0, 0); instance.zoomAbs(0, 0, 1);
+      card.classList.remove('was-zoomed');
+      markers.forEach(m => { m.style.transform = ''; });
+      timings.forEach(t2 => { t2.style.transform = ''; });
+      // Clear day highlighting on reset
+      markers.forEach(m => { m.classList.remove('active', 'dimmed'); });
+      card.querySelectorAll('.illust-route polyline[data-day]').forEach(p => p.classList.remove('dimmed'));
+    });
+    // Prevent marker clicks from triggering pan
+    markers.forEach(m => {
+      m.addEventListener('mousedown', (e) => e.stopPropagation());
+    });
+  });
+}
+
+// === SCROLL REVEAL (IntersectionObserver) ===
+function setupReveal() {
+  const obs = new IntersectionObserver((entries) => {
+    entries.forEach(en => {
+      if (en.isIntersecting) { en.target.classList.add('visible'); obs.unobserve(en.target); }
+    });
+  }, {threshold:0.1});
+  document.querySelectorAll('.reveal').forEach(el => obs.observe(el));
+}
+
+// === INIT MAPS ===
+function initMap(id, center, zoom) {
+  const m = L.map(id, {zoomControl:false, attributionControl:false}).setView(center, zoom);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:19}).addTo(m);
+  L.control.zoom({position:'topright'}).addTo(m);
+  L.control.scale({imperial:false,position:'bottomleft'}).addTo(m);
+  return m;
+}
+
+function addPointsToMap(map, days) {
+  // Group points by approximate location to handle duplicates (e.g. airports)
+  const locationMap = {};
+  days.forEach(d => d.points.forEach(p => {
+    const key = `${p.lat.toFixed(3)},${p.lon.toFixed(3)}`;
+    if (!locationMap[key]) locationMap[key] = {lat:p.lat, lon:p.lon, points:[], days:[]};
+    locationMap[key].points.push(p);
+    if (!locationMap[key].days.includes(d.day)) locationMap[key].days.push(d.day);
+  }));
+
+  Object.values(locationMap).forEach(loc => {
+    if (loc.points.length === 1) {
+      // Single point — normal marker
+      const p = loc.points[0];
+      const marker = L.marker([p.lat,p.lon],{icon:makeMarker(p)})
+        .bindPopup(`<b>${p.n}. ${p.name}</b><br>${p.desc}<br><small>🕐 ${p.time} · 💰 ${p.cost}</small>`)
+        .addTo(map);
+      mapMarkerRegistry.push({marker, day: loc.days[0]});
+    } else {
+      // Multiple points at same location — combined marker
+      const nums = loc.points.map(p=>p.n).join('·');
+      const names = loc.points.map(p=>`${p.n}. ${p.name}`).join('<br>');
+      const icon = L.divIcon({
+        html:`<div class="custom-marker multi" style="background:${C[loc.points[0].cat]}">${nums}</div>`,
+        className:'', iconSize:[34,34], iconAnchor:[17,17]
+      });
+      const marker = L.marker([loc.lat,loc.lon],{icon})
+        .bindPopup(`<b>📍 ${loc.points.length} точки здесь:</b><br>${names}`)
+        .addTo(map);
+      // Register for each day
+      loc.days.forEach(day => mapMarkerRegistry.push({marker, day}));
+    }
+  });
+
+  // Route line
+  const coords = days.flatMap(d=>d.points.map(p=>[p.lat,p.lon]));
+  L.polyline(coords,{color:'#1565C0',weight:2.5,opacity:0.6,dashArray:'6,6'}).addTo(map);
+}
+
+// Variant A maps
+const mapASeoul = initMap('mapASeoul',[37.565,126.985],13);
+const mapAJeju = initMap('mapAJeju',[33.48,126.80],11);
+addPointsToMap(mapASeoul, daysA.filter(d=>d.points.some(p=>p.lat>36)));
+addPointsToMap(mapAJeju, daysA.filter(d=>d.points.some(p=>p.lat<=36)));
+renderDays('daysA', daysA, {seoul:mapASeoul, south:mapAJeju}, 'variantA');
+setupIllustLinking('variantA', 'daysA', daysA, {seoul:mapASeoul, south:mapAJeju});
+
+// Variant B maps (lazy init to avoid NaN errors in hidden tab)
+let mapBSeoul = null, mapBBusan = null, variantBInited = false;
+function initVariantB() {
+  if (variantBInited) return;
+  variantBInited = true;
+  mapBSeoul = initMap('mapBSeoul',[37.565,126.985],13);
+  mapBBusan = initMap('mapBBusan',[35.14,129.10],12);
+  addPointsToMap(mapBSeoul, daysB.filter(d=>d.points.some(p=>p.lat>36)));
+  addPointsToMap(mapBBusan, daysB.filter(d=>d.points.some(p=>p.lat<=36)));
+  setupIllustLinking('variantB', 'daysB', daysB, {seoul:mapBSeoul, south:mapBBusan});
+}
+renderDays('daysB', daysB, {get seoul(){return mapBSeoul}, get south(){return mapBBusan}}, 'variantB');
+
+// Setup interactions
+setupZoom();
+setupReveal();
+
+// === TAB SWITCH ===
+function switchVariant(v) {
+  document.getElementById('variantA').classList.toggle('active', v==='a');
+  document.getElementById('variantB').classList.toggle('active', v==='b');
+  document.getElementById('tabA').className = 'tab' + (v==='a'?' active-a':'');
+  document.getElementById('tabB').className = 'tab' + (v==='b'?' active-b':'');
+  // Fix map rendering after tab switch
+  setTimeout(()=>{
+    if(v==='b'){
+      initVariantB();
+      if(mapBSeoul){mapBSeoul.invalidateSize();mapBBusan.invalidateSize();}
+    }
+    else{mapASeoul.invalidateSize();mapAJeju.invalidateSize();}
+    // Re-trigger reveal for newly visible cards
+    document.querySelectorAll(`#variant${v.toUpperCase()} .reveal:not(.visible)`).forEach(el => el.classList.add('visible'));
+  },100);
+}
+</script>
+</body>
+</html>
